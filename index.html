@@ -90,6 +90,7 @@ button:disabled {
   font-size: 17px;
   font-weight: bold;
   color: #f4cf70;
+  overflow-wrap: anywhere;
 }
 
 .note {
@@ -118,6 +119,8 @@ button:disabled {
 </div>
 
 <script>
+"use strict";
+
 const tg = window.Telegram?.WebApp;
 
 const canvas = document.getElementById("wheel");
@@ -149,6 +152,20 @@ const slice = Math.PI * 2 / count;
 let rotation = 0;
 let spinning = false;
 let outcome = null;
+
+function showError(message) {
+  result.textContent = message;
+  button.textContent = "BAĞLANTI HATASI";
+  button.disabled = true;
+}
+
+window.addEventListener("error", function(event) {
+  showError("Sayfa hatası: " + event.message);
+});
+
+window.addEventListener("unhandledrejection", function() {
+  showError("Beklenmeyen bir JavaScript hatası oluştu.");
+});
 
 function drawWheel() {
   const cx = 350;
@@ -200,35 +217,38 @@ function drawWheel() {
   ctx.fillText("LUCKY", cx, cy);
 }
 
-
 function prepareApp() {
-  if (!tg) {
-    result.textContent = "Telegram WebApp bağlantısı kurulamadı.";
-    button.textContent = "BAĞLANTI HATASI";
-    button.disabled = true;
+  if (!ctx) {
+    showError("Çark çizim alanı başlatılamadı.");
     return;
   }
 
-  tg.ready();
-  tg.expand();
+  if (!tg) {
+    showError("Telegram bağlantısı bulunamadı. Bot üzerinden aç.");
+    return;
+  }
+
+  try {
+    tg.ready();
+    tg.expand();
+  } catch (error) {
+    showError("Telegram başlatılamadı.");
+    return;
+  }
 
   const params = new URLSearchParams(window.location.search);
   outcome = params.get("outcome");
 
   if (outcome !== "win" && outcome !== "lose") {
-    result.textContent = "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
-    button.textContent = "HAZIR DEĞİL";
-    button.disabled = true;
+    showError("Sonuç alınamadı. Bot üzerinden yeniden aç.");
     return;
   }
+
+  drawWheel();
 
   button.disabled = false;
   button.textContent = "ÇARKI ÇEVİR";
   result.textContent = "Şansını denemeye hazır mısın?";
-
-  drawWheel();
-
-  drawWheel();
 }
 
 function animateWheel() {
@@ -239,7 +259,6 @@ function animateWheel() {
   result.textContent = "Çark dönüyor...";
 
   const targetIndex = outcome === "win" ? 2 : 0;
-
   const duration = 5000;
   const startTime = performance.now();
   const startRotation = rotation;
@@ -269,23 +288,27 @@ function animateWheel() {
     const eased = 1 - Math.pow(1 - progress, 4);
 
     rotation = startRotation + extraRotation * eased;
-
     drawWheel();
 
     if (progress < 1) {
       requestAnimationFrame(frame);
+      return;
+    }
+
+    spinning = false;
+
+    if (outcome === "win") {
+      result.textContent = "🎉 ÜCRETSİZ ÖDÜL!";
     } else {
-      spinning = false;
+      result.textContent = "🔁 TEKRAR DENE!";
+    }
 
-      if (outcome === "win") {
-        result.textContent = "🎉 ÜCRETSİZ ÖDÜL!";
-      } else {
-        result.textContent = "🔁 TEKRAR DENE!";
-      }
+    button.textContent = "SONUÇ GÖNDERİLİYOR";
 
-      button.textContent = "SONUÇ GÖNDERİLİYOR";
-
+    try {
       tg.sendData("spin:" + outcome);
+    } catch (error) {
+      showError("Sonuç Telegram'a gönderilemedi.");
     }
   }
 
