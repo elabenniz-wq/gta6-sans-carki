@@ -200,30 +200,35 @@ function drawWheel() {
   ctx.fillText("LUCKY", cx, cy);
 }
 
+
 function prepareApp() {
   if (!tg) {
-    result.textContent =
-      "Telegram WebApp bağlantısı bulunamadı. Sayfayı bot üzerinden aç.";
+    result.textContent = "Telegram WebApp bağlantısı kurulamadı.";
     button.textContent = "BAĞLANTI HATASI";
+    button.disabled = true;
     return;
   }
 
   tg.ready();
   tg.expand();
 
-  const initData = tg.initData || "";
+  const params = new URLSearchParams(window.location.search);
+  outcome = params.get("outcome");
 
-  if (!initData) {
-    result.textContent =
-      "Oturum bilgisi boş. Sürüm: " +
-      (tg.version || "yok") +
-      " | Platform: " +
-      (tg.platform || "yok") +
-      " | Veri uzunluğu: 0";
-
-    button.textContent = "OTURUM HATASI";
+  if (outcome !== "win" && outcome !== "lose") {
+    result.textContent = "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
+    button.textContent = "HAZIR DEĞİL";
+    button.disabled = true;
     return;
   }
+
+  button.disabled = false;
+  button.textContent = "ÇARKI ÇEVİR";
+  result.textContent = "Şansını denemeye hazır mısın?";
+
+  drawWheel();
+}
+
 
   const params = new URLSearchParams(window.location.search);
   outcome = params.get("outcome");
