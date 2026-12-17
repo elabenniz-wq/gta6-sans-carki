@@ -227,22 +227,6 @@ function prepareApp() {
   result.textContent = "Şansını denemeye hazır mısın?";
 
   drawWheel();
-}
-
-
-  const params = new URLSearchParams(window.location.search);
-  outcome = params.get("outcome");
-
-  if (outcome !== "win" && outcome !== "lose") {
-    result.textContent =
-      "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
-    button.textContent = "HAZIR DEĞİL";
-    return;
-  }
-
-  button.disabled = false;
-  button.textContent = "ÇARKI ÇEVİR";
-  result.textContent = "Şansını denemeye hazır mısın?";
 
   drawWheel();
 }
