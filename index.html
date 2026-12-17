@@ -200,15 +200,27 @@ function drawWheel() {
   ctx.fillText("LUCKY", cx, cy);
 }
 
+
 function prepareApp() {
-  if (!tg || !tg.initData) {
-    result.textContent = "Lütfen çarkı Telegram üzerinden aç.";
-    button.textContent = "TELEGRAM GEREKLİ";
+  const telegram = window.Telegram;
+  const tg = telegram && telegram.WebApp;
+
+  if (!tg) {
+    result.textContent = "Telegram bağlantısı kurulamadı. Sayfayı kapatıp tekrar aç.";
+    button.textContent = "BAĞLANTI YOK";
+    button.disabled = true;
     return;
   }
 
   tg.ready();
   tg.expand();
+
+  if (!tg.initData) {
+    result.textContent = "Telegram oturum bilgisi alınamadı. Botu yeniden aç.";
+    button.textContent = "OTURUM BEKLENİYOR";
+    button.disabled = true;
+    return;
+  }
 
   const params = new URLSearchParams(window.location.search);
   outcome = params.get("outcome");
@@ -216,6 +228,7 @@ function prepareApp() {
   if (outcome !== "win" && outcome !== "lose") {
     result.textContent = "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
     button.textContent = "HAZIR DEĞİL";
+    button.disabled = true;
     return;
   }
 
@@ -224,6 +237,7 @@ function prepareApp() {
   result.textContent = "Şansını denemeye hazır mısın?";
   drawWheel();
 }
+
 
 function animateWheel() {
   if (spinning || !outcome) return;
