@@ -87,7 +87,7 @@ button:disabled {
 #result {
   min-height: 55px;
   margin-top: 25px;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: bold;
   color: #f4cf70;
 }
@@ -98,6 +98,8 @@ button:disabled {
   margin-top: 25px;
 }
 </style>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 
 <body>
@@ -114,8 +116,6 @@ button:disabled {
   <div id="result">Sonuç bekleniyor...</div>
   <div class="note">Günlük çevirme hakkı: 1</div>
 </div>
-
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <script>
 const tg = window.Telegram?.WebApp;
@@ -200,39 +200,28 @@ function drawWheel() {
   ctx.fillText("LUCKY", cx, cy);
 }
 
-
-
 function prepareApp() {
-  const tg = window.Telegram?.WebApp;
-
   if (!tg) {
-    result.textContent = "HATA: Telegram WebApp nesnesi bulunamadı.";
+    result.textContent =
+      "Telegram WebApp bağlantısı bulunamadı. Sayfayı bot üzerinden aç.";
     button.textContent = "BAĞLANTI HATASI";
-    button.disabled = true;
     return;
   }
 
   tg.ready();
   tg.expand();
 
-  const info = {
-    version: tg.version || "yok",
-    platform: tg.platform || "yok",
-    initDataLength: (tg.initData || "").length,
-    userAvailable: !!tg.initDataUnsafe?.user
-  };
+  const initData = tg.initData || "";
 
-  console.log("Telegram teşhis:", info);
-
-  if (!tg.initData) {
+  if (!initData) {
     result.textContent =
-      "Oturum bilgisi boş. Sürüm: " + info.version +
-      " | Platform: " + info.platform +
-      " | Veri uzunluğu: " + info.initDataLength +
-      " | Kullanıcı: " + info.userAvailable;
+      "Oturum bilgisi boş. Sürüm: " +
+      (tg.version || "yok") +
+      " | Platform: " +
+      (tg.platform || "yok") +
+      " | Veri uzunluğu: 0";
 
     button.textContent = "OTURUM HATASI";
-    button.disabled = true;
     return;
   }
 
@@ -240,38 +229,21 @@ function prepareApp() {
   outcome = params.get("outcome");
 
   if (outcome !== "win" && outcome !== "lose") {
-    result.textContent = "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
+    result.textContent =
+      "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
     button.textContent = "HAZIR DEĞİL";
-    button.disabled = true;
     return;
   }
 
   button.disabled = false;
   button.textContent = "ÇARKI ÇEVİR";
   result.textContent = "Şansını denemeye hazır mısın?";
+
   drawWheel();
 }
-
-
-  const params = new URLSearchParams(window.location.search);
-  outcome = params.get("outcome");
-
-  if (outcome !== "win" && outcome !== "lose") {
-    result.textContent = "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
-    button.textContent = "HAZIR DEĞİL";
-    button.disabled = true;
-    return;
-  }
-
-  button.disabled = false;
-  button.textContent = "ÇARKI ÇEVİR";
-  result.textContent = "Şansını denemeye hazır mısın?";
-  drawWheel();
-}
-
 
 function animateWheel() {
-  if (spinning || !outcome) return;
+  if (spinning || !outcome || !tg) return;
 
   spinning = true;
   button.disabled = true;
@@ -323,9 +295,7 @@ function animateWheel() {
       }
 
       button.textContent = "SONUÇ GÖNDERİLİYOR";
-      
-      // Sunucuya yalnızca çarkın çevrildiğini bildir.
-      // Gerçek sonucu bot kendi veritabanından kontrol eder.
+
       tg.sendData("spin:" + outcome);
     }
   }
