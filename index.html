@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Şans Çarkı</title>
+
 <style>
 * { box-sizing: border-box; }
 
@@ -109,12 +110,16 @@ button:disabled {
     <canvas id="wheel" width="700" height="700"></canvas>
   </div>
 
-  <button id="spin">ÇARKI ÇEVİR</button>
-  <div id="result"></div>
+  <button id="spin" disabled>ÇARK HAZIRLANIYOR</button>
+  <div id="result">Sonuç bekleniyor...</div>
   <div class="note">Günlük çevirme hakkı: 1</div>
 </div>
 
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <script>
+const tg = window.Telegram?.WebApp;
+
 const canvas = document.getElementById("wheel");
 const ctx = canvas.getContext("2d");
 const button = document.getElementById("spin");
@@ -140,8 +145,10 @@ const colors = [
 
 const count = 6;
 const slice = Math.PI * 2 / count;
+
 let rotation = 0;
 let spinning = false;
+let outcome = null;
 
 function drawWheel() {
   const cx = 350;
@@ -158,6 +165,7 @@ function drawWheel() {
     ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, radius, start, end);
     ctx.closePath();
+
     ctx.fillStyle = colors[i];
     ctx.fill();
 
@@ -192,41 +200,97 @@ function drawWheel() {
   ctx.fillText("LUCKY", cx, cy);
 }
 
-drawWheel();
+function prepareApp() {
+  if (!tg || !tg.initData) {
+    result.textContent = "Lütfen çarkı Telegram üzerinden aç.";
+    button.textContent = "TELEGRAM GEREKLİ";
+    return;
+  }
 
-// Yalnızca görsel testidir. Gerçek ödül sonucu değildir.
-function animateTest() {
-  if (spinning) return;
+  tg.ready();
+  tg.expand();
+
+  const params = new URLSearchParams(window.location.search);
+  outcome = params.get("outcome");
+
+  if (outcome !== "win" && outcome !== "lose") {
+    result.textContent = "Çark sonucu alınamadı. Bot üzerinden yeniden aç.";
+    button.textContent = "HAZIR DEĞİL";
+    return;
+  }
+
+  button.disabled = false;
+  button.textContent = "ÇARKI ÇEVİR";
+  result.textContent = "Şansını denemeye hazır mısın?";
+  drawWheel();
+}
+
+function animateWheel() {
+  if (spinning || !outcome) return;
 
   spinning = true;
   button.disabled = true;
   result.textContent = "Çark dönüyor...";
 
+  const targetIndex = outcome === "win" ? 2 : 0;
+
   const duration = 5000;
   const startTime = performance.now();
   const startRotation = rotation;
-  const extraRotation = Math.PI * 2 * 8 + Math.random() * Math.PI * 2;
+
+  const targetAngle = (
+    Math.PI * 2 -
+    (targetIndex + 0.5) * slice
+  ) % (Math.PI * 2);
+
+  const currentAngle = (
+    startRotation % (Math.PI * 2) +
+    Math.PI * 2
+  ) % (Math.PI * 2);
+
+  const adjustment = (
+    targetAngle - currentAngle + Math.PI * 2
+  ) % (Math.PI * 2);
+
+  const extraRotation = Math.PI * 2 * 8 + adjustment;
 
   function frame(now) {
-    const progress = Math.min((now - startTime) / duration, 1);
+    const progress = Math.min(
+      (now - startTime) / duration,
+      1
+    );
+
     const eased = 1 - Math.pow(1 - progress, 4);
 
     rotation = startRotation + extraRotation * eased;
+
     drawWheel();
 
     if (progress < 1) {
       requestAnimationFrame(frame);
     } else {
       spinning = false;
-      button.disabled = false;
-      result.textContent = "Animasyon tamamlandı!";
+
+      if (outcome === "win") {
+        result.textContent = "🎉 ÜCRETSİZ ÖDÜL!";
+      } else {
+        result.textContent = "🔁 TEKRAR DENE!";
+      }
+
+      button.textContent = "SONUÇ GÖNDERİLİYOR";
+      
+      // Sunucuya yalnızca çarkın çevrildiğini bildir.
+      // Gerçek sonucu bot kendi veritabanından kontrol eder.
+      tg.sendData("spin");
     }
   }
 
   requestAnimationFrame(frame);
 }
 
-button.addEventListener("click", animateTest);
+button.addEventListener("click", animateWheel);
+
+prepareApp();
 </script>
 </body>
 </html>
